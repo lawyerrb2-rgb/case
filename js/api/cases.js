@@ -39,7 +39,7 @@ export async function listCases({ search = "", status = "ALL", page = 1, pageSiz
 export async function listAllCasesLite() {
   const { data, error } = await supabaseClient
     .from("cases")
-    .select("case_id, black_number, red_number, court_name, case_status, plaintiff_name, defendant_name, description")
+    .select("case_id, black_number, red_number, court_name, case_status, plaintiff_name, defendant_name, charge, description")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data || [];
@@ -88,4 +88,11 @@ export async function deleteCase(caseId, confirmationCode = null) {
   });
   if (error) throw error;
   return data || [];
+}
+
+/** ดึงข้อมูลคดีเต็มรายการเดียว (รวมคำพิพากษา) — ใช้ตอนเปิดดู/แก้ไข/เปิดจากปฏิทิน */
+export async function getCaseById(caseId) {
+  const { data, error } = await supabaseClient.from("cases").select("*").eq("case_id", caseId).single();
+  if (error) throw error;
+  return data;
 }

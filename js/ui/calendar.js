@@ -21,7 +21,10 @@ const dayKey = (d) =>
 
 const isOpen = () => !document.getElementById("calendarModal").classList.contains("hidden");
 
-export function initCalendar() {
+let onOpenCase = () => {};
+
+export function initCalendar({ onOpenCase: openCaseHandler } = {}) {
+  if (openCaseHandler) onOpenCase = openCaseHandler;
   document.getElementById("btnOpenCalendar").addEventListener("click", openCalendar);
   document.getElementById("btnCloseCalendar").addEventListener("click", closeCalendar);
   document.getElementById("btnCalendarPrev").addEventListener("click", () => shiftMonth(-1));
@@ -34,6 +37,12 @@ export function initCalendar() {
     cal.selectedDay = cell.dataset.day;
     renderGrid();
     renderDayDetail();
+  });
+
+  // ลิงก์ "เปิดดูรายละเอียดคดี" ในกล่องรายละเอียดของวัน
+  document.getElementById("calendarDayDetail").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-open-case]");
+    if (btn) onOpenCase(btn.dataset.openCase);
   });
 }
 
@@ -185,7 +194,14 @@ function renderDayDetail() {
             <div class="text-xs text-slate-600">ดำ: ${escapeHtml(c.black_number || "—")}${
               c.red_number ? ` · <span class="text-red-500">แดง: ${escapeHtml(c.red_number)}</span>` : ""
             } · ${escapeHtml(c.court_name || "—")}</div>
+            <div class="text-xs text-slate-700 mt-0.5">👥 ${escapeHtml(c.plaintiff_name || "ไม่ระบุ")} <span class="text-slate-400">v</span> ${escapeHtml(c.defendant_name || "ไม่ระบุ")}</div>
+            <div class="text-xs text-slate-700">💼 ข้อหา: ${escapeHtml(c.charge || c.description || "ไม่ได้ระบุ")}</div>
             ${ev.notes ? `<div class="text-xs text-slate-400 mt-0.5">📝 ${escapeHtml(ev.notes)}</div>` : ""}
+            ${
+              ev.case_id
+                ? `<button type="button" data-open-case="${escapeHtml(ev.case_id)}" class="mt-1.5 text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition-colors">🔎 เปิดดูรายละเอียดเชิงลึกคดี</button>`
+                : ""
+            }
           </div>
         </div>`;
     })

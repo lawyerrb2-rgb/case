@@ -1,7 +1,7 @@
 // =============================================================
 // ui/caseModals.js — หน้าต่าง Pop-up ทั้งหมดที่เกี่ยวกับคดีความ
 // =============================================================
-import { createCase, updateCase, updateCaseStatus, listAllCasesLite } from "../api/cases.js";
+import { createCase, updateCase, updateCaseStatus, listAllCasesLite, getCaseById } from "../api/cases.js";
 import {
   createSchedule,
   updateSchedule,
@@ -62,7 +62,11 @@ export async function handleCreateCase(e) {
     court_name: getFormValue("court_name"),
     case_type: getFormValue("case_type"),
     claim_amount: parseFloat(getFormValue("claim_amount")) || 0,
+    charge: getFormValue("charge") || null,
     description: getFormValue("description"),
+    judgment_first_instance: getFormValue("judgment_first_instance") || null,
+    judgment_appeal: getFormValue("judgment_appeal") || null,
+    judgment_supreme: getFormValue("judgment_supreme") || null,
     plaintiff_name: getFormValue("plaintiff_name"),
     defendant_name: getFormValue("defendant_name"),
     client_role: getFormValue("client_role"),
@@ -105,14 +109,30 @@ export function toggleEditModal(show) {
   }
 }
 
-export async function openEditModal(caseRow) {
+export async function openEditModal(listRow) {
+  // แถวในตารางไม่มีคำพิพากษา (ข้อความยาว) จึงดึงข้อมูลคดีเต็มตอนเปิดแก้ไข
+  let caseRow = listRow;
+  try {
+    caseRow = await getCaseById(listRow.case_id);
+  } catch (err) {
+    showToast("❌ โหลดข้อมูลคดีไม่สำเร็จ: " + err.message, "error");
+    return;
+  }
   document.getElementById("edit_case_id").value = caseRow.case_id;
   document.getElementById("edit_black_number").value = caseRow.black_number;
   document.getElementById("edit_red_number").value = caseRow.red_number || "";
   document.getElementById("edit_court_name").value = caseRow.court_name;
   document.getElementById("edit_case_type").value = caseRow.case_type;
   document.getElementById("edit_claim_amount").value = caseRow.claim_amount || 0;
+  document.getElementById("edit_charge").value = caseRow.charge || "";
   document.getElementById("edit_description").value = caseRow.description || "";
+  document.getElementById("edit_judgment_first_instance").value = caseRow.judgment_first_instance || "";
+  document.getElementById("edit_judgment_appeal").value = caseRow.judgment_appeal || "";
+  document.getElementById("edit_judgment_supreme").value = caseRow.judgment_supreme || "";
+  // กางส่วนคำพิพากษาให้เห็นเลยถ้ามีข้อมูลอยู่แล้ว
+  document.getElementById("editJudgmentsDetails").open = Boolean(
+    caseRow.judgment_first_instance || caseRow.judgment_appeal || caseRow.judgment_supreme
+  );
   document.getElementById("edit_plaintiff_name").value = caseRow.plaintiff_name || "";
   document.getElementById("edit_defendant_name").value = caseRow.defendant_name || "";
   document.getElementById("edit_client_role").value = caseRow.client_role || "โจทก์";
@@ -145,7 +165,11 @@ export async function handleUpdateCase(e) {
     court_name: getFormValue("edit_court_name"),
     case_type: getFormValue("edit_case_type"),
     claim_amount: parseFloat(getFormValue("edit_claim_amount")) || 0,
+    charge: getFormValue("edit_charge") || null,
     description: getFormValue("edit_description"),
+    judgment_first_instance: getFormValue("edit_judgment_first_instance") || null,
+    judgment_appeal: getFormValue("edit_judgment_appeal") || null,
+    judgment_supreme: getFormValue("edit_judgment_supreme") || null,
     plaintiff_name: getFormValue("edit_plaintiff_name"),
     defendant_name: getFormValue("edit_defendant_name"),
     client_role: getFormValue("edit_client_role"),
@@ -237,7 +261,7 @@ function renderStatusCaseList(list) {
           <div class="text-[11px] text-slate-500 font-normal truncate">
             👤 โจทก์: ${escapeHtml(c.plaintiff_name || "ไม่ระบุ")} v จำเลย: ${escapeHtml(c.defendant_name || "ไม่ระบุ")}
           </div>
-          ${c.description ? `<div class="text-[11px] text-slate-400 font-normal italic truncate">💼 ข้อหา: ${escapeHtml(c.description)}</div>` : ""}
+          ${c.charge || c.description ? `<div class="text-[11px] text-slate-400 font-normal italic truncate">💼 ข้อหา: ${escapeHtml(c.charge || c.description)}</div>` : ""}
         </div>`;
     })
     .join("");
@@ -262,6 +286,7 @@ export function filterStatusCaseDropdown() {
       (c.court_name && c.court_name.toLowerCase().includes(searchVal)) ||
       (c.plaintiff_name && c.plaintiff_name.toLowerCase().includes(searchVal)) ||
       (c.defendant_name && c.defendant_name.toLowerCase().includes(searchVal)) ||
+      (c.charge && c.charge.toLowerCase().includes(searchVal)) ||
       (c.description && c.description.toLowerCase().includes(searchVal)) ||
       meta.searchTerms.includes(searchVal)
     );
@@ -394,7 +419,20 @@ export function toggleViewModal(show) {
   else modal.classList.add("hidden");
 }
 
-export async function openViewModal(caseRow) {
+/** เปิดหน้ารายละเอียดเชิงลึกจากรหัสคดี (ใช้กับลิงก์ในปฏิทิน) */
+export async function openViewModalByCaseId(caseId) {
+  await openViewModal({ case_id: caseId });
+}
+
+export async function openViewModal(listRow) {
+  // ดึงข้อมูลคดีเต็ม (รวมข้อหาและคำพิพากษา 3 ชั้นศาล) ทุกครั้งที่เปิดดู
+  let caseRow;
+  try {
+    caseRow = await getCaseById(listRow.case_id);
+  } catch (err) {
+    showToast("❌ เปิดรายละเอียดคดีไม่สำเร็จ: " + err.message, "error");
+    return;
+  }
   document.getElementById("view_title_id").innerText = "📊 รายละเอียดเชิงลึกคดี: " + caseRow.case_id;
   document.getElementById("view_title_court").innerText = "🏛️ สังกัดศาล: " + caseRow.court_name;
   document.getElementById("view_black_num").innerText = caseRow.black_number;
@@ -402,7 +440,12 @@ export async function openViewModal(caseRow) {
   document.getElementById("view_plaintiff").innerText = caseRow.plaintiff_name || "ไม่ระบุ";
   document.getElementById("view_defendant").innerText = caseRow.defendant_name || "ไม่ระบุ";
   document.getElementById("view_client_role").innerText = caseRow.client_role || "ไม่ระบุ";
+  const EMPTY = "— ยังไม่มีข้อมูล —";
+  document.getElementById("view_charge").innerText = caseRow.charge || "— ไม่ได้ระบุข้อหา —";
   document.getElementById("view_desc").innerText = caseRow.description || "ไม่มีรายละเอียดเพิ่มเติม";
+  document.getElementById("view_judgment_first").innerText = caseRow.judgment_first_instance || EMPTY;
+  document.getElementById("view_judgment_appeal").innerText = caseRow.judgment_appeal || EMPTY;
+  document.getElementById("view_judgment_supreme").innerText = caseRow.judgment_supreme || EMPTY;
   document.getElementById("view_case_id_hidden").value = caseRow.case_id;
 
   state.viewingCaseId = caseRow.case_id;

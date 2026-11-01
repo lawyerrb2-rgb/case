@@ -26,7 +26,7 @@ export async function listUpcomingSchedulesInRange(startIso, endIso) {
   const nowIso = new Date().toISOString();
   const { data, error } = await supabaseClient
     .from("schedules")
-    .select(`event_id, event_date, event_type, notes, case_id, cases ( black_number, red_number, court_name )`)
+    .select(`event_id, event_date, event_type, notes, case_id, cases ( case_id, black_number, red_number, court_name, plaintiff_name, defendant_name, charge, description )`)
     .gte("event_date", startIso > nowIso ? startIso : nowIso)
     .lt("event_date", endIso)
     .eq("is_completed", false)

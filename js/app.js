@@ -23,6 +23,7 @@ import {
   handleCreateAdditionalSchedule,
   toggleViewModal,
   openViewModal,
+  openViewModalByCaseId,
   handleOpenContactModalFromCase,
   handleUploadCaseDocument,
   initCaseDocumentsList,
@@ -151,7 +152,7 @@ function initAppOnce() {
 
   initCasesTable({ onEdit: openEditModal, onView: openViewModal, onDelete: openDeleteCaseModal });
   initUpcomingSchedulesPager();
-  initCalendar();
+  initCalendar({ onOpenCase: openViewModalByCaseId });
   initDeleteCaseModal();
   initContacts();
   initAdminPage();

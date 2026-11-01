@@ -117,7 +117,7 @@ function renderCaseRow(c, index, allSchedules) {
         <div class="font-semibold">${escapeHtml(c.court_name)}</div>
         <span class="text-xs bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">${escapeHtml(c.case_type)}</span>
       </td>
-      <td class="px-6 py-4 max-w-xs truncate text-slate-500" title="${escapeHtml(c.description || "")}">${escapeHtml(c.description || "—")}</td>
+      <td class="px-6 py-4 max-w-xs truncate text-slate-500" title="${escapeHtml(c.charge || c.description || "")}">${escapeHtml(c.charge || c.description || "—")}</td>
       <td class="px-6 py-4 font-mono font-medium">${formatCurrency(c.claim_amount)}</td>
       <td class="px-6 py-4 text-xs font-medium text-slate-700 max-w-[150px] truncate">${escapeHtml(latestType)}</td>
       <td class="px-6 py-4 text-xs font-mono text-slate-600">${escapeHtml(latestDate)}</td>
