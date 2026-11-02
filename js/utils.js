@@ -107,3 +107,27 @@ export function formatPersonName(p) {
   const base = p.full_name || p.email || "";
   return p.nickname ? `${base} (${p.nickname})` : base;
 }
+
+// -------------------------------------------------------------
+// ขอบเขต "วันนี้" ตามเวลาท้องถิ่นของเครื่อง (ไม่ใช่ UTC)
+// -------------------------------------------------------------
+// นัดหมายของวันนี้ต้องแสดงตลอดทั้งวันจนกว่าจะหมดวัน (เที่ยงคืน) แม้เวลานัดจะผ่านไปแล้ว
+// จึงใช้ "เวลา 00:00 ของวันนี้" เป็นเกณฑ์ ไม่ใช่ "เวลาปัจจุบัน"
+export function startOfTodayIso() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+export function startOfTomorrowIso() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  return d.toISOString();
+}
+
+export function isTodayLocal(isoString) {
+  const d = new Date(isoString);
+  const n = new Date();
+  return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+}

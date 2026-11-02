@@ -5,7 +5,7 @@ import { getCaseStatusCounts } from "../api/cases.js";
 import { listUpcomingSchedulesPaged } from "../api/schedules.js";
 import { state } from "../state.js";
 import { CASE_STATUS_ORDER, getStatusMeta } from "../config.js";
-import { escapeHtml, formatDateTimeTH } from "../utils.js";
+import { escapeHtml, formatDateTimeTH, isTodayLocal } from "../utils.js";
 
 export async function renderMetrics() {
   const container = document.getElementById("metricsContainer");
@@ -86,7 +86,7 @@ function renderPager(page, pageSize, totalCount) {
     .join("");
 
   pager.innerHTML = `
-    <div class="text-xs text-slate-500">แสดง ${from}-${to} จากนัดหมายที่ยังมาไม่ถึงทั้งหมด <b class="text-slate-700">${totalCount}</b> นัด</div>
+    <div class="text-xs text-slate-500">แสดง ${from}-${to} จากนัดหมายตั้งแต่วันนี้เป็นต้นไปทั้งหมด <b class="text-slate-700">${totalCount}</b> นัด</div>
     <div class="flex items-center gap-1">
       <button type="button" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""} class="${base} bg-white text-slate-600 border-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">‹</button>
       ${numbers}
@@ -112,7 +112,7 @@ export async function renderUpcomingSchedules() {
     renderPager(state.schedules.page, pageSize, totalCount);
 
     if (schedules.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-slate-400">🎉 ไม่มีนัดหมายที่ยังมาไม่ถึงในระบบ</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-slate-400">🎉 ไม่มีนัดหมายตั้งแต่วันนี้เป็นต้นไปในระบบ</td></tr>`;
       return;
     }
 
@@ -129,7 +129,11 @@ export async function renderUpcomingSchedules() {
         return `
           <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors text-xs sm:text-sm">
             <td class="py-3 font-mono text-slate-700">
-              <div>${date}</div>
+              <div>${date}${
+                isTodayLocal(s.event_date)
+                  ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-red-100 text-red-700 font-sans">วันนี้</span>'
+                  : ""
+              }</div>
               <div class="text-xs text-blue-600 font-semibold">${time}</div>
             </td>
             <td class="py-3 font-medium text-slate-900">

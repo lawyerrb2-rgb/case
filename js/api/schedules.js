@@ -2,9 +2,11 @@
 // api/schedules.js — เลเยอร์เข้าถึงข้อมูล "วันนัดหมาย" (ตาราง schedules)
 // =============================================================
 import { supabaseClient } from "../config.js";
+import { startOfTodayIso, startOfTomorrowIso } from "../utils.js";
 
 /**
- * นัดหมายทั้งหมดที่ยังมาไม่ถึงและยังไม่เสร็จสิ้น เรียงใกล้สุดก่อน แบ่งหน้า
+ * นัดหมายตั้งแต่ต้นวันนี้เป็นต้นไปที่ยังไม่เสร็จสิ้น เรียงใกล้สุดก่อน แบ่งหน้า
+ * (นัดของวันนี้แสดงตลอดทั้งวันจนหมดวัน แม้เวลานัดจะผ่านไปแล้ว)
  * (ใช้กับกล่อง "กำหนดนัดหมายสำคัญที่กำลังจะถึง" บนแดชบอร์ด)
  */
 export async function listUpcomingSchedulesPaged({ page = 1, pageSize = 5 } = {}) {
@@ -13,7 +15,7 @@ export async function listUpcomingSchedulesPaged({ page = 1, pageSize = 5 } = {}
   const { data, error, count } = await supabaseClient
     .from("schedules")
     .select(`event_date, event_type, case_id, cases ( black_number, red_number, court_name )`, { count: "exact" })
-    .gte("event_date", new Date().toISOString())
+    .gte("event_date", startOfTodayIso())
     .eq("is_completed", false)
     .order("event_date", { ascending: true })
     .range(from, to);
@@ -21,13 +23,13 @@ export async function listUpcomingSchedulesPaged({ page = 1, pageSize = 5 } = {}
   return { schedules: data || [], totalCount: count || 0 };
 }
 
-/** นัดหมายที่ยังมาไม่ถึงภายในช่วงเวลาที่กำหนด (ใช้กับมุมมองปฏิทินรายเดือน) */
+/** นัดหมายตั้งแต่ต้นวันนี้เป็นต้นไปภายในช่วงเวลาที่กำหนด (ใช้กับมุมมองปฏิทินรายเดือน) */
 export async function listUpcomingSchedulesInRange(startIso, endIso) {
-  const nowIso = new Date().toISOString();
+  const todayStartIso = startOfTodayIso();
   const { data, error } = await supabaseClient
     .from("schedules")
     .select(`event_id, event_date, event_type, notes, case_id, cases ( case_id, black_number, red_number, court_name, plaintiff_name, defendant_name, charge, description )`)
-    .gte("event_date", startIso > nowIso ? startIso : nowIso)
+    .gte("event_date", startIso > todayStartIso ? startIso : todayStartIso)
     .lt("event_date", endIso)
     .eq("is_completed", false)
     .order("event_date", { ascending: true });
@@ -82,12 +84,12 @@ export async function updateSchedule(eventId, { eventDateIso, eventType }) {
 
 /** ค้นหารหัสคดีที่มีนัดหมายภายในวันนี้ (ใช้กับตัวช่วยค้นหาในหน้าลงนัดเพิ่ม) */
 export async function findCaseIdsWithScheduleToday() {
-  const todayStr = new Date().toISOString().split("T")[0];
+  // ใช้ขอบเขตวันตามเวลาท้องถิ่น (เดิมใช้วันที่ UTC ทำให้ช่วง 00:00-07:00 ของไทยได้ผิดวัน)
   const { data, error } = await supabaseClient
     .from("schedules")
     .select("case_id")
-    .gte("event_date", `${todayStr}T00:00:00Z`)
-    .lte("event_date", `${todayStr}T23:59:59Z`);
+    .gte("event_date", startOfTodayIso())
+    .lt("event_date", startOfTomorrowIso());
   if (error) throw error;
   return [...new Set((data || []).map((s) => s.case_id))];
 }

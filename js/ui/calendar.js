@@ -1,8 +1,8 @@
 // =============================================================
-// ui/calendar.js — ปฏิทินรายเดือนแสดงนัดหมายที่ยังมาไม่ถึงทั้งหมด
+// ui/calendar.js — ปฏิทินรายเดือนแสดงนัดหมายตั้งแต่วันนี้เป็นต้นไปทั้งหมด
 // =============================================================
 // ดึงข้อมูลทีละเดือน (ไม่โหลดทั้งระบบรวดเดียว) เพื่อให้ยังเร็วเมื่อองค์กรมีนัดหมายจำนวนมาก
-// วันที่ผ่านมาแล้วจะไม่แสดงนัด เพราะเป็นมุมมอง "ที่ยังมาไม่ถึง" เหมือนกล่องบนแดชบอร์ด
+// วันที่ผ่านมาแล้ว (ก่อนวันนี้) จะไม่แสดงนัด เหมือนกล่องบนแดชบอร์ด — นัดของวันนี้ยังแสดงจนหมดวัน
 import { listUpcomingSchedulesInRange } from "../api/schedules.js";
 import { escapeHtml, formatDateTimeTH } from "../utils.js";
 
@@ -66,7 +66,7 @@ async function goToCurrentMonth() {
 async function shiftMonth(delta) {
   const d = new Date(cal.year, cal.month + delta, 1);
   const now = new Date();
-  // ไม่ให้ย้อนไปก่อนเดือนปัจจุบัน — ปฏิทินนี้แสดงเฉพาะนัดที่ยังมาไม่ถึง
+  // ไม่ให้ย้อนไปก่อนเดือนปัจจุบัน — ปฏิทินนี้แสดงเฉพาะนัดตั้งแต่วันนี้เป็นต้นไป
   if (d < new Date(now.getFullYear(), now.getMonth(), 1)) return;
   cal.year = d.getFullYear();
   cal.month = d.getMonth();
@@ -102,7 +102,7 @@ async function loadMonth() {
     });
 
     document.getElementById("calendarSummary").textContent =
-      events.length > 0 ? `${events.length} นัดในเดือนนี้ที่ยังมาไม่ถึง` : "ไม่มีนัดหมายที่ยังมาไม่ถึงในเดือนนี้";
+      events.length > 0 ? `${events.length} นัดในเดือนนี้ (ตั้งแต่วันนี้เป็นต้นไป)` : "ไม่มีนัดหมายในเดือนนี้ตั้งแต่วันนี้เป็นต้นไป";
 
     if (!cal.selectedDay) {
       cal.selectedDay = Object.keys(cal.eventsByDay).sort()[0] || null;
@@ -209,5 +209,5 @@ function renderDayDetail() {
 
   box.innerHTML = `
     <h4 class="text-sm font-bold text-slate-800 mb-1">${escapeHtml(title)}</h4>
-    ${rows || `<p class="text-sm text-slate-400 py-2">ไม่มีนัดหมายที่ยังมาไม่ถึงในวันนี้</p>`}`;
+    ${rows || `<p class="text-sm text-slate-400 py-2">ไม่มีนัดหมายในวันนี้</p>`}`;
 }
