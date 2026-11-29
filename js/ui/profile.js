@@ -5,6 +5,8 @@
 // ให้กรอกก่อนใช้งานต่อ (โหมด required: ไม่มีปุ่มปิด/ยกเลิก) เพื่อให้ทุกคนในสำนักงาน
 // รู้ว่าอีเมลไหนเป็นทนายความคนใด
 import { updateMyProfile } from "../api/members.js";
+import { getMyTelegramLink, createTelegramLinkCode, unlinkMyTelegram } from "../api/telegram.js";
+import { TELEGRAM_BOT_USERNAME } from "../config.js";
 import { state } from "../state.js";
 import { getFormValue, showToast } from "../utils.js";
 import { renderUserBadge } from "./login.js";
@@ -18,6 +20,50 @@ export function initProfileModal(afterSave) {
   document.getElementById("btnCloseProfileModal").addEventListener("click", closeProfileModal);
   document.getElementById("btnCancelProfileModal").addEventListener("click", closeProfileModal);
   document.getElementById("profileForm").addEventListener("submit", handleSaveProfile);
+  document.getElementById("btnCreateTelegramCode").addEventListener("click", handleCreateTelegramCode);
+  document.getElementById("btnUnlinkTelegram").addEventListener("click", handleUnlinkTelegram);
+}
+
+// -------------------------------------------------------------
+// เชื่อมบัญชีกับ Telegram (รับแจ้งเตือนนัดหมาย + ถามนัดผ่านบอต)
+// -------------------------------------------------------------
+async function refreshTelegramSection() {
+  const status = document.getElementById("telegramStatus");
+  document.getElementById("telegramCodeBox").classList.add("hidden");
+  try {
+    const link = await getMyTelegramLink(state.currentUser.userId);
+    document.getElementById("btnUnlinkTelegram").classList.toggle("hidden", !link);
+    document.getElementById("btnCreateTelegramCode").textContent = link ? "เชื่อมบัญชี Telegram อื่น" : "สร้างรหัสเชื่อม Telegram";
+    status.textContent = link
+      ? `✅ เชื่อมกับ Telegram แล้ว${link.telegram_username ? ` (@${link.telegram_username})` : ""} — จะได้รับแจ้งเตือนนัดของคดีที่คุณรับผิดชอบ`
+      : "ยังไม่ได้เชื่อม — เชื่อมแล้วจะได้รับแจ้งเตือนล่วงหน้า 15 วัน, 7 วัน และในวันนัด และถามนัดผ่านบอตได้";
+  } catch (err) {
+    status.textContent = "❌ ตรวจสอบสถานะไม่สำเร็จ: " + err.message;
+  }
+}
+
+async function handleCreateTelegramCode() {
+  try {
+    const { code } = await createTelegramLinkCode();
+    document.getElementById("telegramCodeValue").textContent = `${code.slice(0, 4)}-${code.slice(4)}`;
+    const bot = TELEGRAM_BOT_USERNAME ? `@${TELEGRAM_BOT_USERNAME}` : "บอตของสำนักงาน";
+    document.getElementById("telegramCodeHelp").textContent =
+      `เปิดแชตส่วนตัวกับ ${bot} แล้วส่ง /link ${code} — รหัสใช้ได้ครั้งเดียวภายใน 10 นาที`;
+    document.getElementById("telegramCodeBox").classList.remove("hidden");
+  } catch (err) {
+    showToast("❌ สร้างรหัสไม่สำเร็จ: " + err.message, "error");
+  }
+}
+
+async function handleUnlinkTelegram() {
+  if (!confirm("ยกเลิกการเชื่อม Telegram? จะไม่ได้รับแจ้งเตือนส่วนตัวอีกจนกว่าจะเชื่อมใหม่")) return;
+  try {
+    await unlinkMyTelegram(state.currentUser.userId);
+    showToast("✅ ยกเลิกการเชื่อม Telegram แล้ว");
+    await refreshTelegramSection();
+  } catch (err) {
+    showToast("❌ ยกเลิกไม่สำเร็จ: " + err.message, "error");
+  }
 }
 
 export function openProfileModal({ required }) {
@@ -42,6 +88,7 @@ export function openProfileModal({ required }) {
   document.getElementById("btnCloseProfileModal").classList.toggle("hidden", required);
   document.getElementById("btnCancelProfileModal").classList.toggle("hidden", required);
   document.getElementById("profileModal").classList.remove("hidden");
+  refreshTelegramSection();
 }
 
 function closeProfileModal() {

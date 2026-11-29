@@ -9,6 +9,7 @@ import { listInvites, createInvite, revokeInvite } from "../api/invites.js";
 import { listOrgMembers, listUnclaimedProfiles, updateMemberRole, claimProfileIntoOrg } from "../api/members.js";
 import { listAllCasesLite } from "../api/cases.js";
 import { createDeletionCode, listCaseDeletions } from "../api/deletions.js";
+import { isOrgTelegramGroupSet, clearTelegramGroup } from "../api/telegram.js";
 import { state } from "../state.js";
 import { USER_ROLES } from "../config.js";
 import { escapeHtml, showToast, formatDateTimeTH, getFormValue, formatPersonName, isProfileNameMissing } from "../utils.js";
@@ -45,6 +46,7 @@ export function initAdminPage() {
   document.getElementById("membersList").addEventListener("change", handleMemberRoleChange);
   document.getElementById("unclaimedList").addEventListener("click", handleUnclaimedClick);
   document.getElementById("btnGenerateDeletionCode").addEventListener("click", handleGenerateDeletionCode);
+  document.getElementById("btnClearTelegramGroup").addEventListener("click", handleClearTelegramGroup);
   document.getElementById("deletion_case_filter").addEventListener("input", renderDeletionCaseOptions);
   document.getElementById("btnCopyDeletionCode").addEventListener("click", async () => {
     const code = document.getElementById("deletionCodeValue").dataset.rawCode;
@@ -67,6 +69,7 @@ export async function refreshAdminPage() {
     renderMembers(),
     renderUnclaimed(),
     renderDeletionHistory(),
+    renderTelegramGroupStatus(),
     isAdmin() ? loadDeletionCaseOptions() : Promise.resolve(),
   ]);
 }
@@ -313,5 +316,33 @@ async function renderDeletionHistory() {
       .join("");
   } catch (err) {
     container.innerHTML = `<p class="text-xs text-red-500 py-2">❌ โหลดประวัติล้มเหลว: ${escapeHtml(err.message)}</p>`;
+  }
+}
+
+// -------------------------------------------------------------
+// กลุ่ม Telegram ของสำนักงาน (ตั้งโดยส่ง /setgroup ในกลุ่ม — ที่นี่ดูสถานะ/ยกเลิกได้)
+// -------------------------------------------------------------
+async function renderTelegramGroupStatus() {
+  const status = document.getElementById("telegramGroupStatus");
+  const clearBtn = document.getElementById("btnClearTelegramGroup");
+  try {
+    const isSet = await isOrgTelegramGroupSet(state.currentUser.organizationId);
+    status.textContent = isSet
+      ? "✅ ตั้งกลุ่มรับแจ้งเตือนของสำนักงานแล้ว"
+      : "ยังไม่ได้ตั้งกลุ่ม (ทนายที่เชื่อมบัญชีแล้วยังได้รับแจ้งเตือนส่วนตัวตามปกติ)";
+    clearBtn.classList.toggle("hidden", !isSet);
+  } catch (err) {
+    status.textContent = "❌ ตรวจสอบสถานะไม่สำเร็จ: " + err.message;
+  }
+}
+
+async function handleClearTelegramGroup() {
+  if (!confirm("ยกเลิกกลุ่มรับแจ้งเตือนของสำนักงาน? (ตั้งใหม่ได้โดยส่ง /setgroup ในกลุ่ม)")) return;
+  try {
+    await clearTelegramGroup();
+    showToast("✅ ยกเลิกกลุ่มแจ้งเตือนแล้ว");
+    await renderTelegramGroupStatus();
+  } catch (err) {
+    showToast("❌ ยกเลิกไม่สำเร็จ: " + err.message, "error");
   }
 }
