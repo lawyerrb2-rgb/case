@@ -2,7 +2,7 @@
 // app.js — จุดเริ่มต้นของแอป: ผูก event ทั้งหมด แล้วโหลดข้อมูลครั้งแรก
 // =============================================================
 import { state } from "./state.js";
-import { PAGE_SIZE, isAdminLike } from "./config.js";
+import { PAGE_SIZE, isAdminLike, canViewAllCases } from "./config.js";
 import { debounce } from "./utils.js";
 import { renderMetrics, renderUpcomingSchedules, initUpcomingSchedulesPager } from "./ui/dashboard.js";
 import { initCalendar } from "./ui/calendar.js";
@@ -182,6 +182,20 @@ function initAppOnce() {
   registerPageRefresh("admin", refreshAdminPage);
 }
 
+/**
+ * ผู้ใช้ที่ไม่ใช่ admin/เลขา เห็นเฉพาะคดีของตัวเอง (บังคับที่ฐานข้อมูลด้วย RLS — sql/013)
+ * ฝั่งหน้าเว็บแค่ปรับข้อความและซ่อนตัวกรอง "คดีของฉันเท่านั้น" ที่ซ้ำซ้อน
+ */
+function applyRoleScopedUi(role) {
+  const seesAll = canViewAllCases(role);
+  document.getElementById("assignedToMeWrapper").classList.toggle("hidden", !seesAll);
+  document.getElementById("casesListHeading").textContent = seesAll ? "🗂️ ทะเบียนคดีความทั้งหมด" : "🗂️ ทะเบียนคดีของฉัน";
+  if (!seesAll) {
+    state.cases.assignedToMe = false;
+    document.getElementById("filterAssignedToMe").checked = false;
+  }
+}
+
 /** โหลดข้อมูลของสำนักงาน — เรียกทุกครั้งที่ login สำเร็จ (รวมถึง login ซ้ำหลัง logout) */
 async function loadWorkspaceData() {
   await Promise.all([refreshCasesTable(), renderUpcomingSchedules(), renderMetrics()]);
@@ -224,6 +238,7 @@ async function handleAuthenticatedSession(session) {
 
     renderUserBadge(state.currentUser);
     showAppShell();
+    applyRoleScopedUi(profile.role);
     initAppOnce();
     if (isAdminLike(profile.role)) revealAdminMenuItem();
     // ยังไม่มีชื่อจริง/นามสกุล → บังคับกรอกก่อนใช้งานต่อ (โหมด required ปิดไม่ได้)

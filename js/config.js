@@ -141,6 +141,11 @@ export const USER_ROLES = {
 // หมายเหตุ: secretary มีอำนาจเท่า admin ทุกอย่าง ยกเว้น (1) ตั้ง/แก้ role admin
 // และ (2) ลบคดี ซึ่งต้องใช้รหัสยืนยันที่ admin ออกให้ (บังคับที่ฐานข้อมูล —
 // sql/009_secretary_role_and_case_deletion.sql)
+/** เห็นทุกคดีในสำนักงานหรือไม่ — ต้องตรงกับฟังก์ชัน can_view_all_cases() ใน sql/013 (บังคับจริงที่ฐานข้อมูล) */
+export function canViewAllCases(role) {
+  return role === "admin" || role === "secretary";
+}
+
 export function isAdminLike(role) {
   return role === "admin" || role === "secretary" || role === "partner";
 }
