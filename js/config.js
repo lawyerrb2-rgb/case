@@ -29,7 +29,7 @@ export const PAGE_SIZE = 10;
 
 // ชื่อผู้ใช้ (username) ของ Telegram bot ที่สร้างจาก BotFather เช่น "MJusticeBot" (ไม่ต้องใส่ @)
 // ใช้แสดงคำแนะนำตอนเชื่อมบัญชี — เว้นว่างได้ ระบบจะเรียกว่า "บอตของสำนักงาน" แทน
-export const TELEGRAM_BOT_USERNAME = "";
+export const TELEGRAM_BOT_USERNAME = "MJustice-Bot";
 
 // ชื่อ Supabase Storage bucket สำหรับไฟล์แนบคดี (ดู sql/008_case_documents_storage.sql)
 export const DOCUMENTS_BUCKET = "case-documents";
