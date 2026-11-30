@@ -131,3 +131,15 @@ export function isTodayLocal(isoString) {
   const n = new Date();
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
 }
+
+// -------------------------------------------------------------
+// รหัสผ่านใหม่ (ใช้ร่วมกันทั้งหน้าเปลี่ยนรหัสผ่านและหน้าตั้งรหัสผ่านใหม่จากลิงก์อีเมล)
+// -------------------------------------------------------------
+export const PASSWORD_MIN_LENGTH = 8;
+
+/** คืนข้อความข้อผิดพลาด หรือ null ถ้ารหัสผ่านใช้ได้ */
+export function validateNewPassword(password, confirm) {
+  if (!password || password.length < PASSWORD_MIN_LENGTH) return `รหัสผ่านต้องมีอย่างน้อย ${PASSWORD_MIN_LENGTH} ตัวอักษร`;
+  if (password !== confirm) return "รหัสผ่านใหม่และช่องยืนยันไม่ตรงกัน";
+  return null;
+}

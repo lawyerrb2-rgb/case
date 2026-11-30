@@ -45,7 +45,7 @@ export async function getCurrentSession() {
 
 /** เรียกทุกครั้งที่ session เปลี่ยน (login/logout/refresh token) */
 export function onAuthStateChange(callback) {
-  const { data } = supabaseClient.auth.onAuthStateChange((_event, session) => callback(session));
+  const { data } = supabaseClient.auth.onAuthStateChange((event, session) => callback(session, event));
   return data.subscription;
 }
 
@@ -62,4 +62,38 @@ export async function fetchMyProfile(userId) {
     .single();
   if (error) throw error;
   return data;
+}
+
+// -------------------------------------------------------------
+// รหัสผ่าน: ลืมรหัส / เปลี่ยนรหัส
+// -------------------------------------------------------------
+/**
+ * ส่งลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล — redirectTo ต้องอยู่ในรายการ Redirect URLs ของ Supabase
+ * (Authentication → URL Configuration) ไม่งั้น Supabase จะส่งไปที่ Site URL แทน
+ * Supabase ตอบสำเร็จเหมือนกันไม่ว่าอีเมลจะมีบัญชีหรือไม่ (ไม่เปิดเผยว่ามีผู้ใช้นี้อยู่)
+ */
+export async function requestPasswordReset(email) {
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw error;
+}
+
+/** ยืนยันรหัสผ่านปัจจุบันก่อนเปลี่ยน — กันคนที่นั่งเครื่องที่ล็อกอินค้างไว้เปลี่ยนรหัสผ่านทิ้ง */
+export async function verifyCurrentPassword(email, password) {
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+}
+
+export async function updatePassword(newPassword) {
+  const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+  if (error) throw error;
+}
+
+/** ออกจากระบบอุปกรณ์อื่นทั้งหมดหลังเปลี่ยนรหัส (เครื่องปัจจุบันยังล็อกอินอยู่) — ถ้าล้มเหลวไม่ถือเป็นข้อผิดพลาด */
+export async function signOutOtherSessions() {
+  try {
+    await supabaseClient.auth.signOut({ scope: "others" });
+  } catch (err) {
+    console.warn("ออกจากระบบอุปกรณ์อื่นไม่สำเร็จ:", err.message);
+  }
 }

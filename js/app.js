@@ -33,10 +33,14 @@ import { switchPage, registerPageRefresh, revealAdminMenuItem } from "./ui/route
 import { initAdminPage, refreshAdminPage } from "./ui/admin.js";
 import { initProfileModal, openProfileModal } from "./ui/profile.js";
 import { isProfileNameMissing } from "./utils.js";
-import { getCurrentSession, fetchMyProfile, onAuthStateChange } from "./api/auth.js";
+import { getCurrentSession, fetchMyProfile, onAuthStateChange, signOut } from "./api/auth.js";
+import { INITIAL_URL_HASH } from "./config.js";
 import {
   showLoginScreen,
   showPendingScreen,
+  showPasswordResetScreen,
+  initForgotPasswordForm,
+  initPasswordResetScreen,
   showAppShell,
   renderUserBadge,
   initLoginForm,
@@ -46,7 +50,21 @@ import {
 
 state.cases.pageSize = PAGE_SIZE;
 
-let appInitialized = false; // กัน bootstrap ทำงานซ้ำถ้า login/logout สลับไปมา
+let appInitialized = false;
+let recoveryMode = false; // true = ผู้ใช้เปิดจากลิงก์รีเซ็ตรหัสผ่าน ต้องตั้งรหัสใหม่ก่อนเข้าแอป
+
+/** อ่านผลจาก hash ของลิงก์ในอีเมล: เป็นลิงก์รีเซ็ตรหัสผ่านที่ใช้ได้ หรือเป็นลิงก์ที่ผิดพลาด/หมดอายุ */
+function parseAuthHash(hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, ""));
+  return {
+    isRecovery: p.get("type") === "recovery" && Boolean(p.get("access_token")),
+    hasError: Boolean(p.get("error") || p.get("error_code")),
+  };
+}
+
+function clearUrlHash() {
+  history.replaceState(null, "", window.location.pathname + window.location.search);
+} // กัน bootstrap ทำงานซ้ำถ้า login/logout สลับไปมา
 
 function wireGlobalSearchAndFilters() {
   const searchInput = document.getElementById("globalSearch");
@@ -228,16 +246,53 @@ async function bootstrap() {
 
   initLoginForm(onLoginSuccess);
   initSignupForm(onLoginSuccess);
+  initForgotPasswordForm();
   initLogoutButton(() => showLoginScreen());
+  initPasswordResetScreen({
+    // ตั้งรหัสใหม่สำเร็จ: เข้าแอปต่อด้วย session เดิมจากลิงก์
+    onDone: async () => {
+      recoveryMode = false;
+      clearUrlHash();
+      await onLoginSuccess();
+    },
+    // ยกเลิก: ออกจากระบบ (session จากลิงก์อีเมลต้องไม่ค้างอยู่โดยไม่ได้ตั้งรหัส)
+    onCancel: async () => {
+      recoveryMode = false;
+      clearUrlHash();
+      await signOut();
+      showLoginScreen();
+    },
+  });
 
-  const session = await getCurrentSession();
-  await handleAuthenticatedSession(session);
+  const authHash = parseAuthHash(INITIAL_URL_HASH);
+  if (authHash.isRecovery) {
+    recoveryMode = true;
+    showPasswordResetScreen();
+  } else {
+    const session = await getCurrentSession();
+    await handleAuthenticatedSession(session);
+    if (authHash.hasError) {
+      // ลิงก์รีเซ็ตรหัสผ่านหมดอายุ/ถูกใช้ไปแล้ว
+      clearUrlHash();
+      if (!session) {
+        const box = document.getElementById("loginError");
+        box.textContent = "⚠️ ลิงก์ไม่ถูกต้องหรือหมดอายุแล้ว กรุณากด \"ลืมรหัสผ่าน\" เพื่อขอลิงก์ใหม่";
+        box.classList.remove("hidden");
+      }
+    }
+  }
 
   // ถ้า session หมดอายุระหว่างใช้งาน (เช่น token refresh ล้มเหลว, หรือ
   // ผู้ใช้ logout จากแท็บอื่น) ให้เด้งกลับหน้าล็อกอินทันทีแทนที่จะปล่อยให้
   // ทุก request ค้าง/ถูก RLS ปฏิเสธเงียบๆ
-  onAuthStateChange((session) => {
-    if (!session) showLoginScreen();
+  onAuthStateChange((session, event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      // สำรองกรณีตรวจจาก hash ไม่ทัน: Supabase แจ้งว่านี่คือ session จากลิงก์รีเซ็ตรหัสผ่าน
+      recoveryMode = true;
+      showPasswordResetScreen();
+      return;
+    }
+    if (!session && !recoveryMode) showLoginScreen();
   });
 }
 

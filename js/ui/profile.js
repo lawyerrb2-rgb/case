@@ -8,7 +8,8 @@ import { updateMyProfile } from "../api/members.js";
 import { getMyTelegramLink, createTelegramLinkCode, unlinkMyTelegram } from "../api/telegram.js";
 import { TELEGRAM_BOT_USERNAME } from "../config.js";
 import { state } from "../state.js";
-import { getFormValue, showToast } from "../utils.js";
+import { getFormValue, showToast, validateNewPassword, PASSWORD_MIN_LENGTH } from "../utils.js";
+import { verifyCurrentPassword, updatePassword, signOutOtherSessions } from "../api/auth.js";
 import { renderUserBadge } from "./login.js";
 
 let onSaved = async () => {};
@@ -20,6 +21,8 @@ export function initProfileModal(afterSave) {
   document.getElementById("btnCloseProfileModal").addEventListener("click", closeProfileModal);
   document.getElementById("btnCancelProfileModal").addEventListener("click", closeProfileModal);
   document.getElementById("profileForm").addEventListener("submit", handleSaveProfile);
+  document.getElementById("pw_new").minLength = PASSWORD_MIN_LENGTH;
+  document.getElementById("btnChangePassword").addEventListener("click", handleChangePassword);
   document.getElementById("btnCreateTelegramCode").addEventListener("click", handleCreateTelegramCode);
   document.getElementById("btnUnlinkTelegram").addEventListener("click", handleUnlinkTelegram);
 }
@@ -84,6 +87,8 @@ export function openProfileModal({ required }) {
   document.getElementById("profile_nickname").value = u.nickname || "";
   document.getElementById("profile_email_display").textContent = u.email || "";
 
+  ["pw_current", "pw_new", "pw_confirm"].forEach((id) => (document.getElementById(id).value = ""));
+  document.getElementById("pwChangeError").classList.add("hidden");
   document.getElementById("profileRequiredHint").classList.toggle("hidden", !required);
   document.getElementById("btnCloseProfileModal").classList.toggle("hidden", required);
   document.getElementById("btnCancelProfileModal").classList.toggle("hidden", required);
@@ -122,5 +127,48 @@ async function handleSaveProfile(e) {
     await onSaved(); // รีเฟรชตารางคดี/หน้าอื่นที่แสดงชื่อทนายผู้รับผิดชอบ
   } catch (err) {
     showToast("❌ บันทึกไม่สำเร็จ: " + err.message, "error");
+  }
+}
+
+// -------------------------------------------------------------
+// เปลี่ยนรหัสผ่าน (ผู้ใช้ที่ล็อกอินอยู่)
+// -------------------------------------------------------------
+async function handleChangePassword() {
+  const errorBox = document.getElementById("pwChangeError");
+  const btn = document.getElementById("btnChangePassword");
+  errorBox.classList.add("hidden");
+  const fail = (msg) => {
+    errorBox.textContent = msg;
+    errorBox.classList.remove("hidden");
+  };
+
+  const current = document.getElementById("pw_current").value;
+  const next = document.getElementById("pw_new").value;
+  const confirm = document.getElementById("pw_confirm").value;
+
+  if (!current) return fail("⚠️ กรุณากรอกรหัสผ่านปัจจุบัน");
+  const problem = validateNewPassword(next, confirm);
+  if (problem) return fail("⚠️ " + problem);
+  if (next === current) return fail("⚠️ รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านปัจจุบัน");
+  if (!state.currentUser.email) return fail("❌ ไม่พบอีเมลของบัญชี กรุณาออกจากระบบแล้วเข้าใหม่");
+
+  btn.disabled = true;
+  btn.textContent = "กำลังบันทึก...";
+  try {
+    // ยืนยันรหัสเดิมก่อนเสมอ (กันคนที่นั่งเครื่องที่ล็อกอินค้างไว้เปลี่ยนรหัสทิ้ง)
+    try {
+      await verifyCurrentPassword(state.currentUser.email, current);
+    } catch {
+      return fail("❌ รหัสผ่านปัจจุบันไม่ถูกต้อง");
+    }
+    await updatePassword(next);
+    await signOutOtherSessions(); // อุปกรณ์อื่นที่ล็อกอินค้างอยู่ต้องเข้าสู่ระบบใหม่ด้วยรหัสใหม่
+    ["pw_current", "pw_new", "pw_confirm"].forEach((id) => (document.getElementById(id).value = ""));
+    showToast("🔐 เปลี่ยนรหัสผ่านเรียบร้อยแล้ว");
+  } catch (err) {
+    fail("❌ เปลี่ยนรหัสผ่านไม่สำเร็จ: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "เปลี่ยนรหัสผ่าน";
   }
 }
