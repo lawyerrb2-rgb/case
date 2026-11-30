@@ -20,6 +20,11 @@
 export const SUPABASE_URL = "https://vktpxtjocwssdneccukz.supabase.co";
 export const SUPABASE_ANON_KEY = "sb_publishable_d9hN5dKSkMJ9Hz240uuw7A_CT5PBSmM";
 
+// เก็บ hash ของ URL ไว้ "ก่อน" สร้าง client — ลิงก์รีเซ็ตรหัสผ่านจากอีเมลมาในรูป
+// #access_token=...&type=recovery และ Supabase จะอ่านแล้วลบ hash ทิ้งเอง แอปจึงต้องจำค่าเดิมไว้
+// เพื่อรู้ว่าผู้ใช้เข้ามาจากลิงก์รีเซ็ต (แล้วบังคับให้ตั้งรหัสผ่านใหม่ก่อนเข้าแอป)
+export const INITIAL_URL_HASH = window.location.hash || "";
+
 export const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // -------------------------------------------------------------
